@@ -4,7 +4,8 @@ This wiki provides detailed documentation for the Chess Cheating Detection Syste
 
 ## 📊 Features
 - Player filtering
-- 9-in-1 visualizations
+- Time-usage analysis (bullet/blitz/rapid aware)
+- 9-in-1 visualizations (including time charts)
 - Move-by-move analysis
 - Pattern detection
 
@@ -12,20 +13,20 @@ This wiki provides detailed documentation for the Chess Cheating Detection Syste
 
 ## What a Cheater Looks Like
 
-Here's an example of a clear cheating case detected by the system. The visualization below shows 20 games from a player who was using engine assistance.
+Here's an example of a clear cheating case detected by the system. The visualization below shows 22 games from a player who was using engine assistance.
 
 ## Red Flags Detected
-![image](https://github.com/user-attachments/assets/c76d4997-def0-4ef9-979f-e4f0054cdeea)
+![image](https://github.com/user-attachments/assets/f3382346-e430-49ef-bbff-87c9767e9f45)
 
-### 1. Perfect Accuracy (99.9%)
-The player achieved **99.9% accuracy** in every single game. For context:
+### 1. Extremely High Accuracy (98.0%)
+The player achieved an average of **98.0% accuracy** in each game. For context:
 - **World Champions** average 85-95% accuracy
 - **Grandmasters** average 80-85% accuracy
 - **Club players** average 70-80% accuracy
-- **99.9%** is statistically impossible for humans
+- **98.0%** is statistically impossible for humans
 
-### 2. Extremely High Suspicion Score (0.75)
-The suspicion score of 0.75 indicates **HIGH RISK** of engine assistance:
+### 2. Extremely High Suspicion Score (0.70)
+The suspicion score of 0.70 indicates **HIGH RISK** of engine assistance:
 - 0.0-0.2: Normal human play
 - 0.2-0.4: Minor anomalies
 - 0.4-0.6: Concerning patterns
@@ -34,29 +35,35 @@ The suspicion score of 0.75 indicates **HIGH RISK** of engine assistance:
 
 ### 3. Unnatural Consistency
 Notice how all data points are clustered together:
-- Every game shows the same 99.9% accuracy
 - No variation in performance
 - Humans have good days and bad days
 - Engines perform consistently every game
 
-### 4. Risk Level Distribution
-- **100% of games** fell into "High Suspicion" category
-- No low-risk games detected
-- This indicates consistent cheating across all games
+### 4. Unnatural Time Usage
+Engine users often show tell-tale timing:
+- Near-identical think time on every move (low time variance)
+- Very fast moves on complex, non-obvious positions
+- Fast + correct + non-forced = the strongest time signal
+
+### 5. Risk Level Distribution
+- **60% of games** fell into "High Suspicion" category
+- Only a few low-risk games detected
+- This indicates consistent cheating across almost all games
 
 ## Comparison: Cheater vs Normal Player
 
 | Metric | Cheater (This Example) | Normal Player | What It Means |
 |--------|------------------------|---------------|---------------|
-| **Accuracy** | 99.9% | 45-85% | Humanly impossible |
-| **Suspicion Score** | 0.75 | 0.2-0.4 | 3x higher than normal |
+| **Accuracy** | 98.0% | 45-85% | Humanly impossible |
+| **Suspicion Score** | 0.70 | 0.2-0.4 | 3x higher than normal |
 | **Consistency** | Near zero variation | 10-20% variation | Too perfect |
-| **Risk Level** | 100% High | <20% High | All games suspicious |
+| **Time variance (CV)** | Very low (<0.3) | 0.5-1.0+ | Too uniform |
+| **Risk Level** | 60% High | <20% High | Almost all games suspicious |
 
 ## Why This is Impossible for Humans
 
 ### Statistical Impossibility
-Even playing against beginners, no human can maintain 99.9% accuracy:
+Even playing against beginners, no human can maintain 98.0% accuracy:
 - **Magnus Carlsen** (World Champion) peaks at 95-97% in his best games
 - **Stockfish** (World's strongest engine) achieves 99.9% against humans
 - **Statistical probability** of 20 games at 99.9% is effectively zero
@@ -71,6 +78,7 @@ Game 3: 91% accuracy, 0 blunders (good day)
 Game 4: 68% accuracy, 2 blunders (bad day)
 Average: 79% accuracy
 Suspicion Score: 0.32 (LOW)
+Time CV: 0.72 (normal variance)
 ```
 
 ## Quick Navigation
@@ -117,24 +125,29 @@ brew install stockfish
 
 ## Command Reference
 
-**1. Analyze a Player**
+**1. Deep Analysis**
 ```bash
-python deep_analysis_report.py games.pgn --player "Username"
+python deep_analysis_report.py games.pgn --player "Username" --engine "C:\path\to\stockfish.exe"
 ```
 
-**2. Generate Visualizations**
+**2. Generate 9-in-1 Visualizations**
 ```bash
 python detailed_viz.py --player "Username"
 ```
 
-**3. View Suspicious Moves**
+**3. Quick Summary (incl. time-usage verdict)**
 ```bash
-python view_suspicious_moves.py games.pgn --player "Username" --game 1
+python quick_summary.py --player "Username"
 ```
 
-**4. Quick Summary**
+**4. View Suspicious Moves in One Game**
 ```bash
-python view_suspicious_moves.py games.pgn --player "Username" --game 1
+python view_suspicious_moves.py games.pgn --player "Username" --game 1 --engine "C:\path\to\stockfish.exe"
+```
+
+**5. Enhanced CLI (filtering, optional JSON/viz)**
+```bash
+python analyze_games_enhanced.py games.pgn --player "Username" --engine "C:\path\to\stockfish.exe""
 ```
 
 # Understanding Output
@@ -149,6 +162,19 @@ python view_suspicious_moves.py games.pgn --player "Username" --game 1
 
 0.8-1.0: Highly suspicious
 
+## Time-Usage Verdict
+The console summary prints a ```TIME USAGE ANALYSIS``` block with:
+
+Average time per move
+
+Time consistency (CV — coefficient of variation)
+
+Fast-move rate / Instant-move rate
+
+Fast-on-critical rate (fast + correct + not forced)
+
+A verdict: ```SUSPICIOUS time usage``` with reasons, or ```looks normal```
+
 # **Algorithms Explained**
 
 ## Detection Algorithms
@@ -157,7 +183,7 @@ python view_suspicious_moves.py games.pgn --player "Username" --game 1
 
 Centipawn loss measures how much "value" was lost by not playing the best move.
 
-Centipawn Loss = |Best Move Evaluation - Played Move Evaluation| × 100
+```Centipawn Loss = |Best Move Evaluation - Played Move Evaluation| × 100```
 
 - < 10 cp: Perfect move
 - 10-50 cp: Excellent
@@ -166,6 +192,10 @@ Centipawn Loss = |Best Move Evaluation - Played Move Evaluation| × 100
 - 200-500 cp: Inaccuracy
 - 500-1000 cp: Mistake
 - 1000+ cp: Blunder
+
+## Time Anomaly Score
+
+
 
 # What the System Actually Detects
 ## 1. Engine-Assisted Play Patterns
