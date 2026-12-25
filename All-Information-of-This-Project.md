@@ -195,7 +195,40 @@ Centipawn loss measures how much "value" was lost by not playing the best move.
 
 ## Time Anomaly Score
 
+Combines four signals (0-1):
 
+- Flat timing (low CV) — engine-like uniformity
+- Fast-move rate — moves under the format's fast threshold
+- Instant-move rate — moves under the format's instant threshold
+- Fast-on-critical rate — fast + best/near-best + not obviously forced
+
+### Format-Aware Thresholds
+| Format | Base time | Fast | Instant |
+|---|---|---|---|
+| Bullet | < 180s | < 1.0s | < 0.3s |
+| Blitz | 180–600s | < 3.0s | < 1.0s |
+| Rapid | > 600s | < 5.0s | < 2.0s |
+| Unknown | — | < 3.0s | < 1.0s |
+
+### Forced-Move Filter (multipv=2)
+A fast move is **not** counted as suspicious if it was forced:
+- Only one legal move
+- Forced recapture
+- Only one sensible move (second-best is >2.0 pawns worse)
+
+So "fast + correct + non-obvious" is the real signal, not just "fast".
+
+### Suspicion Weights
+| Component | Weight |
+|---|---|
+| Accuracy | 0.20 |
+| Engine match | 0.25 |
+| Blunders | 0.17 |
+| Consistency | 0.13 |
+| Phase performance | 0.10 |
+| Time anomaly | 0.15 |
+
+If a game has no clock data (`%clk`), the time component is skipped and the score is normalized over the remaining weights.
 
 # What the System Actually Detects
 ## 1. Engine-Assisted Play Patterns
@@ -242,7 +275,29 @@ Why suspicious: Endgames are hardest for humans, easiest for engines
 
 Example: Converting a technically winning endgame perfectly every time
 
-## 3. Selective Cheating Patterns
+## 3. Time-Usage Patterns
+### Flat Think Time
+What it detects: Time consistency (CV) < 0.3 across moves
+
+Why suspicious: Humans speed up on easy moves and slow down on hard ones
+
+Example: Every move takes almost exactly 4 seconds
+
+### Fast on Non-Obvious Critical Moves
+What it detects: Fast + correct moves where there were multiple reasonable choices
+
+Why suspicious: Humans need time to find good moves in complex positions
+
+Example: 1-second best moves in sharp tactical positions
+
+### Instant Moves Everywhere
+What it detects: High instant-move rate across the game
+
+Why suspicious: Suggests automated/precomputed play (e.g. autoplay bots)
+
+Example: 80%+ of moves under 1 second in a rapid game
+
+## 4. Selective Cheating Patterns
 ### Color Discrepancy
 
 What it detects: Large performance gap between white and black
@@ -286,6 +341,12 @@ Example: Nails every complicated tactic but blunders simple positions
 - Verify PGN file contains that player
 - Check if player is White or Black
 
+### Time Analysis Skipped
+**Message**: `No clock data (%clk) found — time analysis skipped.`
+
+**Solution**:
+- Make sure the PGN export includes move clocks ([Chess.com/Lichess](https://chess.com/Lichess) exports do)
+- If the PGN has no `%clk` comments, time analysis can't run — the rest still works
 # FAQ
 
 ## Frequently Asked Questions
@@ -298,6 +359,9 @@ Example: Nails every complicated tactic but blunders simple positions
 
 ## Q: What PGN files are supported?
 **A**: Any standard PGN file from Chess.com, Lichess, or other platforms.
+
+## Q: Does it analyze bullet, blitz, and rapid differently?
+**A**: Yes — time thresholds adapt to the game's time control (bullet/blitz/rapid), so fast moves in bullet aren't wrongly flagged.
 
 ## Q: How accurate is the detection?
 **A**: The system is highly effective at detecting clear engine use, but false positives can occur with strong players. Use as a screening tool.
